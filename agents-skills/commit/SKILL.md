@@ -15,14 +15,13 @@ description: 按主题分组提交代码变更，严格通过仓库规范检查�
 - **绝对禁止**通过 `HUSKY=0`、`SKIP_*`、临时修改或删除 hooks、忽略退出码等方式绕过检查。
 - 检查失败后，先定位并修复本次变更引入的问题，再重新执行完整检查。只有全部检查退出码为 0 才能继续。
 - 如果失败来自无关历史问题、环境故障或缺失依赖，必须停止提交或推送并如实报告；不得降低检查标准或伪造通过结果。
-- **提交前必须并行派两个 subagent（ponytail 审查者 + agent-guard 审查者）审查待提交 diff**，见「并行 subagent 代码质量审查」。两个审查者都无阻断性问题才能执行 `git commit`。
 - 用户要求快速提交、紧急提交或直接 push，也不能覆盖以上门禁。
 
 ## 卡片 ID 处理
 
-卡片 ID 仅在用户显式声明时使用（如 `/commit ComateStack-1234`）：
-- **用户显式声明了卡片 ID**：commit message 开头加上卡片 ID，格式为 `卡片ID 提交描述`
-- **用户未显式声明**：不加卡片 ID，也不需要询问
+用户调用时可能带上卡片 ID（如 `/commit ComateStack-1234`）：
+- **带了卡片 ID**：commit message 开头加上卡片 ID，格式为 `卡片ID 提交描述`
+- **没带卡片 ID**：询问用户卡片 ID 是什么，提供"跳过"选项。跳过则不加前缀
 
 ## 工作流程
 
@@ -106,7 +105,6 @@ git add <file1> <file2> ...
 3. `git diff --cached --check`：检查空白错误和冲突标记
 4. 仓库规范要求的检查：按触达文件或目录执行 lint、test、build、typecheck 或专项脚本
 5. 用户明确要求的其他检查
-6. 并行 subagent 代码质量审查：按「并行 subagent 代码质量审查」小节派发 ponytail 与 agent-guard 两个只读审查 subagent
 
 对本仓库 `src/` 代码变更，检查清单必须明确记录并执行：
 
@@ -158,27 +156,6 @@ git commit -m "commit message"
 ### 步骤八：确认结果
 
 执行 `git log --oneline -3` 和 `git status --short --branch` 确认提交结果。若执行了 push，还要根据 `git push` 的成功退出码及远端返回信息确认推送成功，不能只凭本地日志判断。
-
-## 并行 subagent 代码质量审查
-
-提交前质量门禁的一部分，在脚本检查之外进行。**并行**派两个只读 subagent 审查本次待提交内容（审查 `git diff --cached` 范围，禁止改动工作区/暂存区、禁止 `git add` / `git commit` / `--no-verify`）。
-
-**审查者一：ponytail 审查者**
-- 输入：待提交文件清单 + `git diff --cached`
-- 视角：以 ponytail（最省、最简、YAGNI）标准审查本次变更
-- 找：未复用仓库内已有实现 / 标准库 / 已装依赖的重写、过度抽象（一个实现的 interface、一个产品的 factory）、可删除的冗余与脚手架、绕远路的复杂写法
-- 输出：按「可删除 / 可简化 / 可复用」三类列出，逐项标注是**阻断**（根因级：重复实现、未复用现成工具、纯冗余）还是**建议**（风格偏好，不阻塞提交）
-
-**审查者二：agent-guard 审查者**
-- 前置检测：仓库是否存在 `agent-guard` 工具与 `frontend/CLAUDE.md` 等硬性规约，且本次变更是否触达前端文件
-- 适用时：按 agent-guard-plan 流程执行 H 预检 + `agent-guard check --mode worktree`（或缩小到变更文件范围）
-- 不适用（无该工具 / 无前端变更）：如实报告 N/A，不编造通过结果，也不因此降低另一路标准
-- 输出：H 系列高优 finding + agent-guard finding，逐条给修复建议
-
-**汇合判定（两个审查者都返回后）**
-- 两个 subagent **在同一轮并行派发**，不要串行等待
-- 任一审查者报告**阻断性**问题 → 修复 → 重新暂存 → 从步骤五检查清单开头完整重跑
-- 两个审查者都无阻断性问题，才允许进入步骤六执行 `git commit`
 
 ## 排除规则
 
